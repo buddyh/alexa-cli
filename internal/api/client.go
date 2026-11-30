@@ -311,8 +311,12 @@ func (c *Client) GetDevices() ([]Device, error) {
 
 // SequenceCommand sends a sequence command to a device
 func (c *Client) SequenceCommand(device *Device, command string) error {
-	// Ensure we have customer ID
-	if c.customerID == "" {
+	targeted := strings.HasPrefix(command, "speak:") || strings.HasPrefix(command, "textcommand:")
+	if targeted && (device == nil || device.DeviceOwnerCustomerID == "") {
+		return fmt.Errorf("selected device has no owner customer ID")
+	}
+	// Account-wide announcements retain their existing customer selection.
+	if !targeted && c.customerID == "" && device != nil {
 		c.customerID = device.DeviceOwnerCustomerID
 	}
 
@@ -337,7 +341,7 @@ func (c *Client) SequenceCommand(device *Device, command string) error {
 					"textToSpeak": %s
 				}
 			}
-		}`, device.DeviceType, device.SerialNumber, c.customerID, c.locale(), mustJSON(text))
+		}`, device.DeviceType, device.SerialNumber, device.DeviceOwnerCustomerID, c.locale(), mustJSON(text))
 
 	case strings.HasPrefix(command, "announcement:"):
 		text := strings.TrimPrefix(command, "announcement:")
@@ -380,7 +384,7 @@ func (c *Client) SequenceCommand(device *Device, command string) error {
 					"text": %s
 				}
 			}
-		}`, device.DeviceType, device.SerialNumber, c.customerID, c.locale(), mustJSON(text))
+		}`, device.DeviceType, device.SerialNumber, device.DeviceOwnerCustomerID, c.locale(), mustJSON(text))
 
 	case strings.HasPrefix(command, "automation:"):
 		routineName := strings.TrimPrefix(command, "automation:")
@@ -397,6 +401,9 @@ func (c *Client) SequenceCommand(device *Device, command string) error {
 		"status":       "ENABLED",
 	}
 
+	if targeted && c.localDomain() == "amazon.co.uk" {
+		return c.sendUKSequence(payload)
+	}
 	_, err := c.request("POST", "/api/behaviors/preview", payload)
 	return err
 }
@@ -773,6 +780,9 @@ func (c *Client) GetCustomerHistoryRecords(startTime, endTime int64) ([]HistoryR
 
 // Ask sends a voice command and waits for Alexa's response
 func (c *Client) Ask(device *Device, question string, timeout time.Duration) (string, error) {
+	if c.localDomain() == "amazon.co.uk" {
+		return c.askUK(device, question, timeout)
+	}
 	// Record the time before sending the command
 	startTime := time.Now().UnixMilli() - 1000 // 1 second buffer
 
