@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -79,6 +80,10 @@ func (c *Client) sendUKSequence(payload map[string]interface{}) error {
 }
 
 func fetchUKCommandCookies(client *http.Client, refreshToken string) ([]*http.Cookie, error) {
+	return fetchUKCookies(context.Background(), client, refreshToken)
+}
+
+func fetchUKCookies(ctx context.Context, client *http.Client, refreshToken string) ([]*http.Cookie, error) {
 	form := url.Values{
 		"app_name":             {"Amazon Alexa"},
 		"app_version":          {"2.2.651540.0"},
@@ -91,7 +96,7 @@ func fetchUKCommandCookies(client *http.Client, refreshToken string) ([]*http.Co
 		"di.os.name":           {"iOS"},
 		"di.os.version":        {"16.6"},
 	}
-	req, err := http.NewRequest(http.MethodPost, ukCookieURL, strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ukCookieURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err
 	}

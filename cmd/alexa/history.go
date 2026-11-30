@@ -30,17 +30,11 @@ Examples:
 				return err
 			}
 
-			// Get devices first to ensure we have customer ID
-			_, err = client.GetDevices()
-			if err != nil {
-				return err
-			}
-
 			// Get last 24 hours of history
 			endTime := time.Now().UnixMilli()
 			startTime := endTime - (24 * 60 * 60 * 1000) // 24 hours ago
 
-			records, err := client.GetCustomerHistoryRecords(startTime, endTime)
+			records, err := client.GetVoiceHistory(startTime, endTime)
 			if err != nil {
 				return err
 			}

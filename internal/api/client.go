@@ -780,6 +780,9 @@ func (c *Client) GetCustomerHistoryRecords(startTime, endTime int64) ([]HistoryR
 
 // Ask sends a voice command and waits for Alexa's response
 func (c *Client) Ask(device *Device, question string, timeout time.Duration) (string, error) {
+	if c.localDomain() == "amazon.co.uk" {
+		return c.askUK(device, question, timeout)
+	}
 	// Record the time before sending the command
 	startTime := time.Now().UnixMilli() - 1000 // 1 second buffer
 
