@@ -117,22 +117,41 @@ func fetchUKCommandCookies(client *http.Client, refreshToken string) ([]*http.Co
 		return nil, fmt.Errorf("invalid UK Alexa cookie exchange response")
 	}
 	var cookies []*http.Cookie
-	seen := make(map[string]bool)
+	seen := make(map[string]string)
 	for _, entry := range result.Response.Tokens.Cookies[ukCookieScope] {
 		if entry.Name == "csrf" {
 			continue // only accept the token from the command host itself
 		}
-		cookie := &http.Cookie{Name: entry.Name, Value: entry.Value}
-		if seen[cookie.Name] || cookie.Value == "" || cookie.Valid() != nil {
-			return nil, fmt.Errorf("invalid UK Alexa session cookie")
+		cookie := &http.Cookie{Name: entry.Name, Value: unwrapUKCookieValue(entry.Value)}
+		// An exchange can include empty or otherwise unusable auxiliary
+		// cookies. Don't forward them or lose the usable UK cookies.
+		if cookie.Value == "" || cookie.Valid() != nil {
+			continue
 		}
-		seen[cookie.Name] = true
+		if prior, ok := seen[cookie.Name]; ok {
+			if prior != cookie.Value {
+				return nil, fmt.Errorf("UK Alexa cookie exchange returned conflicting cookies")
+			}
+			continue
+		}
+		seen[cookie.Name] = cookie.Value
 		cookies = append(cookies, cookie)
 	}
 	if len(cookies) == 0 {
 		return nil, fmt.Errorf("UK Alexa cookie exchange returned no UK cookies")
 	}
 	return cookies, nil
+}
+
+// The exchange encodes some cookie values with one pair of surrounding
+// quotes, which can arrive as escaped quotes in the decoded JSON string.
+func unwrapUKCookieValue(value string) string {
+	for _, quote := range []string{"\\\"", "\""} {
+		if len(value) >= 2*len(quote) && strings.HasPrefix(value, quote) && strings.HasSuffix(value, quote) {
+			return value[len(quote) : len(value)-len(quote)]
+		}
+	}
+	return value
 }
 
 func newUKCommandRequest(method, path string, body io.Reader, cookies []*http.Cookie) (*http.Request, error) {

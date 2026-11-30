@@ -79,7 +79,13 @@ func TestUKTargetedSequence(t *testing.T) {
 						t.Fatal("wrong cookie scope or fixture token")
 					}
 					return sequenceResponse(200, `{"response":{"tokens":{"cookies":{
-						".amazon.co.uk":[{"Name":"session-id","Value":"fixture-uk"},{"Name":"csrf","Value":"fixture-stale"}],
+						".amazon.co.uk":[
+							{"Name":"session-id","Value":"\\\"fixture-uk\\\""},
+							{"Name":"session-id","Value":"fixture-uk"},
+							{"Name":"optional","Value":""},
+							{"Name":"invalid","Value":"fixture;invalid"},
+							{"Name":"csrf","Value":"fixture-stale"}
+						],
 						".amazon.com":[{"Name":"session-id","Value":"fixture-us"}]
 					}}}}`, nil), nil
 				case 2:
@@ -118,6 +124,28 @@ func TestUKTargetedSequence(t *testing.T) {
 			}
 			if requests != tc.wantRequests {
 				t.Fatalf("got %d requests, want %d", requests, tc.wantRequests)
+			}
+		})
+	}
+}
+
+func TestUKCookieExchangeRejectsUnusableOrConflictingCookies(t *testing.T) {
+	for _, tc := range []struct {
+		name, cookieJSON, wantError string
+	}{
+		{"no usable UK cookies", "[{\"Name\":\"ignored\",\"Value\":\"\"},{\"Name\":\"bad\",\"Value\":\"bad;value\"}]", "returned no UK cookies"},
+		{"conflicting values", "[{\"Name\":\"session-id\",\"Value\":\"fixture-one\"},{\"Name\":\"session-id\",\"Value\":\"fixture-two\"}]", "returned conflicting cookies"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &http.Client{Transport: sequenceTransport(func(req *http.Request) (*http.Response, error) {
+				if req.URL.String() != ukCookieURL {
+					t.Fatalf("unexpected request: %s", req.URL)
+				}
+				body := "{\"response\":{\"tokens\":{\"cookies\":{\".amazon.co.uk\":" + tc.cookieJSON + ",\".amazon.com\":[{\"Name\":\"session-id\",\"Value\":\"fixture-us\"}]}}}}"
+				return sequenceResponse(http.StatusOK, body, nil), nil
+			})}
+			if _, err := fetchUKCommandCookies(client, "fixture-refresh"); err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("cookie exchange error = %v, want %q", err, tc.wantError)
 			}
 		})
 	}
