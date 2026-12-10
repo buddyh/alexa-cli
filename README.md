@@ -148,6 +148,27 @@ alexacli command "set a timer for 10 minutes" -d Kitchen
 
 The `-d` flag specifies which Echo device processes the command. The device itself doesn't need to be near the smart home device - Alexa routes the command appropriately.
 
+#### Control a TV linked to Alexa
+
+Use `alexacli devices` to find the Echo name for `-d`. In the command
+text, use the TV name shown in the Alexa app. The CLI should be signed in
+to the Alexa account that can control the TV. Use the same phrases you
+would say to the Echo, without the wake word. For example, in Brazilian
+Portuguese:
+
+```bash
+alexacli command "aumente o volume da TV da Sala" -d "Echo da Sala"
+alexacli command "desligue a TV da Sala" -d "Echo da Sala"
+# Wait one minute to check whether the TV can wake from standby.
+alexacli command "ligue a TV da Sala" -d "Echo da Sala"
+```
+
+`Command sent` confirms dispatch; check the result on the TV. If it
+doesn't react, try the same phrase by voice on that Echo to check the name,
+language and link. Wake from standby depends on the TV and its settings.
+For Brazilian TCL models that need help linking, see the community
+[TCL Alexa Bridge setup guide](https://github.com/eventanilha82/tcl-alexa-bridge/blob/main/docs/en/setup.md).
+
 ### Ask (Get Response Back)
 
 Send a command and capture Alexa's text response:
